@@ -4,6 +4,7 @@
 const gittrNostr = require('./gittr-nostr.js');
 const fs = require('fs');
 const path = require('path');
+const WOT_BASE_URL = process.env.MAXIMUMSATS_WOT_API || 'https://wot.klabo.world';
 
 // Try to load credentials from various locations
 function loadCredentials() {
@@ -44,6 +45,57 @@ function loadCredentials() {
   }
   
   return null;
+}
+
+function normalizePubkey(pubkey) {
+  if (!pubkey || typeof pubkey !== 'string') {
+    throw new Error('pubkey is required');
+  }
+
+  if (/^[0-9a-f]{64}$/i.test(pubkey)) {
+    return pubkey.toLowerCase();
+  }
+
+  if (pubkey.startsWith('npub')) {
+    const { nip19 } = require('nostr-tools');
+    const decoded = nip19.decode(pubkey);
+    if (decoded.type !== 'npub' || !decoded.data) {
+      throw new Error('invalid npub value');
+    }
+    if (typeof decoded.data === 'string') {
+      return decoded.data.toLowerCase();
+    }
+    return Buffer.from(decoded.data).toString('hex').toLowerCase();
+  }
+
+  throw new Error('pubkey must be 64-char hex or npub');
+}
+
+async function wotGet(endpoint, params = {}) {
+  const url = new URL(endpoint, WOT_BASE_URL);
+  for (const [k, v] of Object.entries(params)) {
+    if (v !== undefined && v !== null && v !== '') {
+      url.searchParams.set(k, String(v));
+    }
+  }
+
+  const response = await fetch(url.toString(), {
+    headers: { Accept: 'application/json' }
+  });
+
+  const text = await response.text();
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    data = { error: `non-json response from ${url.pathname}`, raw: text };
+  }
+
+  if (!response.ok && !data.protocols?.l402 && data.status !== 'payment_required') {
+    throw new Error(`WOT request failed (${response.status}): ${data.error || response.statusText}`);
+  }
+
+  return data;
 }
 
 /**
@@ -1057,6 +1109,81 @@ async function exploreRepos(options = {}) {
   });
 }
 
+/**
+ * Get MaximumSats WoT trust score for a Nostr identity.
+ */
+async function getWotTrustScore(options = {}) {
+  const pubkey = normalizePubkey(options.pubkey);
+  const paymentHash = options.paymentHash || options.payment_hash;
+  const result = await wotGet('/score', { pubkey, payment_hash: paymentHash });
+  return {
+    source: 'maximumsats_wot',
+    endpoint: `${WOT_BASE_URL}/score`,
+    pubkey,
+    ...result
+  };
+}
+
+/**
+ * Get MaximumSats WoT sybil check for a Nostr identity.
+ */
+async function getWotSybilCheck(options = {}) {
+  const pubkey = normalizePubkey(options.pubkey);
+  const paymentHash = options.paymentHash || options.payment_hash;
+  const result = await wotGet('/sybil', { pubkey, payment_hash: paymentHash });
+  return {
+    source: 'maximumsats_wot',
+    endpoint: `${WOT_BASE_URL}/sybil`,
+    pubkey,
+    ...result
+  };
+}
+
+/**
+ * Combined trust + sybil summary for bounty triage decisions.
+ */
+async function assessBountyCandidate(options = {}) {
+  const pubkey = normalizePubkey(options.pubkey);
+  const paymentHash = options.paymentHash || options.payment_hash;
+
+  const [scoreResult, sybilResult] = await Promise.all([
+    getWotTrustScore({ pubkey, paymentHash }),
+    getWotSybilCheck({ pubkey, paymentHash })
+  ]);
+
+  if (scoreResult.status === 'payment_required' || sybilResult.status === 'payment_required') {
+    return {
+      source: 'maximumsats_wot',
+      pubkey,
+      status: 'payment_required',
+      score: scoreResult,
+      sybil: sybilResult
+    };
+  }
+
+  const score = Number(scoreResult.score ?? scoreResult.data?.score ?? 0);
+  const classification = String(
+    sybilResult.classification || sybilResult.label || sybilResult.risk || 'unknown'
+  ).toLowerCase();
+
+  let recommendation = 'manual_review';
+  if (classification.includes('likely_sybil') || classification === 'suspicious') {
+    recommendation = 'high_risk';
+  } else if (score >= 40 && (classification === 'genuine' || classification === 'likely_genuine')) {
+    recommendation = 'low_risk';
+  }
+
+  return {
+    source: 'maximumsats_wot',
+    pubkey,
+    recommendation,
+    score,
+    classification,
+    scoreResult,
+    sybilResult
+  };
+}
+
 module.exports = {
   loadCredentials,
   createRepo,
@@ -1081,5 +1208,8 @@ module.exports = {
   getCommitHistory,
   createRelease,
   listReleases,
-  exploreRepos
+  exploreRepos,
+  getWotTrustScore,
+  getWotSybilCheck,
+  assessBountyCandidate
 };

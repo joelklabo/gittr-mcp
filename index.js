@@ -55,6 +55,10 @@ module.exports = {
   createRelease: gittrAgent.createRelease,
   listReleases: gittrAgent.listReleases,
   exploreRepos: gittrAgent.exploreRepos,
+  // MaximumSats WoT integration
+  getWotTrustScore: gittrAgent.getWotTrustScore,
+  getWotSybilCheck: gittrAgent.getWotSybilCheck,
+  assessBountyCandidate: gittrAgent.assessBountyCandidate,
   
   // Event kinds (for reference)
   KIND_REPOSITORY: gittrNostr.KIND_REPOSITORY,

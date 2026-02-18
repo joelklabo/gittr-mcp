@@ -220,6 +220,42 @@ const tools = [
     },
   },
   {
+    name: 'getWotTrustScore',
+    description: 'Get MaximumSats WoT trust score for a Nostr identity (hex pubkey or npub). Supports paymentHash for L402 retries.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pubkey: { type: 'string', description: 'Nostr pubkey (hex or npub)' },
+        paymentHash: { type: 'string', description: 'Optional L402 payment hash for paid retries' },
+      },
+      required: ['pubkey'],
+    },
+  },
+  {
+    name: 'getWotSybilCheck',
+    description: 'Run MaximumSats WoT sybil-risk classification for a Nostr identity.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pubkey: { type: 'string', description: 'Nostr pubkey (hex or npub)' },
+        paymentHash: { type: 'string', description: 'Optional L402 payment hash for paid retries' },
+      },
+      required: ['pubkey'],
+    },
+  },
+  {
+    name: 'assessBountyCandidate',
+    description: 'Combine WoT trust score + sybil check into a single bounty triage recommendation.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        pubkey: { type: 'string', description: 'Nostr pubkey (hex or npub)' },
+        paymentHash: { type: 'string', description: 'Optional L402 payment hash for paid retries' },
+      },
+      required: ['pubkey'],
+    },
+  },
+  {
     name: 'getFile',
     description: 'Get file content from a repository without cloning',
     inputSchema: {
@@ -577,6 +613,15 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         break;
       case 'listBounties':
         result = await gittr.listBounties(args);
+        break;
+      case 'getWotTrustScore':
+        result = await gittr.getWotTrustScore(args);
+        break;
+      case 'getWotSybilCheck':
+        result = await gittr.getWotSybilCheck(args);
+        break;
+      case 'assessBountyCandidate':
+        result = await gittr.assessBountyCandidate(args);
         break;
       case 'getFile':
         result = await gittr.getFile(args);

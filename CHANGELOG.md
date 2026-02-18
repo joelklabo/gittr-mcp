@@ -1,5 +1,15 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- Added MaximumSats WoT integration tools:
+  - `getWotTrustScore`
+  - `getWotSybilCheck`
+  - `assessBountyCandidate`
+- Added support for both hex pubkeys and `npub` inputs in WoT workflows.
+- Added optional `paymentHash` passthrough for L402 retry flows on WoT endpoints.
+
 ## 1.0.1 (2026-02-16)
 
 ### Features

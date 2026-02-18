@@ -340,6 +340,37 @@ Create a Lightning bounty for an issue.
 - `amount` (number) - Bounty amount in sats
 - `description` (string) - Bounty description
 
+### MaximumSats Trust Integration
+
+Use MaximumSats WoT to add trust signals to bounty triage and contributor evaluation.
+
+#### `getWotTrustScore(options)`
+
+Get PageRank-style trust score for a Nostr identity from `https://wot.klabo.world/score`.
+
+**Parameters:**
+- `pubkey` (string) - Nostr identity in hex or `npub...`
+- `paymentHash` (string, optional) - L402 payment hash when free tier is exhausted
+
+#### `getWotSybilCheck(options)`
+
+Get sybil-risk classification from `https://wot.klabo.world/sybil`.
+
+**Parameters:**
+- `pubkey` (string) - Nostr identity in hex or `npub...`
+- `paymentHash` (string, optional) - L402 payment hash when free tier is exhausted
+
+#### `assessBountyCandidate(options)`
+
+Runs both trust score + sybil check and returns a combined recommendation:
+- `low_risk`
+- `manual_review`
+- `high_risk`
+
+**Parameters:**
+- `pubkey` (string) - Nostr identity in hex or `npub...`
+- `paymentHash` (string, optional) - L402 payment hash when free tier is exhausted
+
 ## Known GRASP Servers
 
 GRASP servers are both Nostr relays (wss://) AND git servers (https://):
